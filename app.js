@@ -142,7 +142,7 @@
     let qty=1;const qtyEl=$("#detail-qty");$("#detail-minus").addEventListener("click",()=>{qty=Math.max(1,qty-1);qtyEl.textContent=qty;});$("#detail-plus").addEventListener("click",()=>{qty=Math.min(99,qty+1);qtyEl.textContent=qty;});
     const selected=()=>$("#detail-variety")?$("#detail-variety").value:"";
     $("#detail-add").addEventListener("click",()=>{const cart=getCart(),found=cart.find(x=>x.id===p.id&&x.variant===selected());if(found)found.qty+=qty;else cart.push({id:p.id,name:p.name,price:p.price,varieties:p.varieties,image_url:p.image_url,qty,variant:selected()});saveCart(cart);alert(p.name+" added to your cart.");});
-    $("#detail-order").addEventListener("click",()=>{const number=(cfg.WHATSAPP_NUMBER||"").replace(/\\D/g,"");if(number.length<10){alert("Store WhatsApp number is not configured.");return;}const message="Hello TY IMPORTATION, I want to order:\\n"+p.name+"\\nPrice: "+money(p.price)+"\\nVariety: "+(selected()||"Not specified")+"\\nQuantity: "+qty+"\\nTotal: "+money(p.price*qty);window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank","noopener");});
+    $("#detail-order").addEventListener("click",()=>{const number=(cfg.WHATSAPP_NUMBER||"").replace(/\\D/g,"");if(number.length<10){alert("Store WhatsApp number is not configured.");return;}const message=["Hello TY IMPORTATION, I want to order:","Product: "+p.name,"Price: "+money(p.price),"Variety: "+(selected()||"Not specified"),"Quantity: "+qty,"Total: "+money(p.price*qty),p.image_url?"Product picture: "+p.image_url:"Product picture: Not available"].join("\\n");window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank","noopener");});
   }
   async function setupCheckout(){
     const summary=$("#checkout-summary");if(!summary)return;const cart=getCart();
@@ -154,7 +154,7 @@
       if(!name){msg.textContent="Please enter your name.";return;}
       const number=(cfg.WHATSAPP_NUMBER||"").replace(/\D/g,"");if(number.length<10||number.includes("XXXXXXXX")){msg.textContent="Store WhatsApp number is not configured yet.";return;}
       const total=cart.reduce((n,p)=>n+p.price*p.qty,0);
-      const lines=cart.map((p,i)=>(i+1)+". "+p.name+" | Variety: "+(p.variant||"Not specified")+" | Qty: "+p.qty+" | "+money(p.price*p.qty));
+      const lines=cart.map((p,i)=>(i+1)+". "+p.name+" | Variety: "+(p.variant||"Not specified")+" | Qty: "+p.qty+" | "+money(p.price*p.qty)+(p.image_url?"\\nProduct picture: "+p.image_url:"\\nProduct picture: Not available"));
       const message="Hello TY IMPORTATION, I would like to place this order:\n\n"+lines.join("\n")+"\n\nTotal: "+money(total)+"\nCustomer: "+name+"\nDelivery area/address: "+(address||"To be discussed")+"\nNote: "+(note||"None");
       window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank","noopener");
     });
