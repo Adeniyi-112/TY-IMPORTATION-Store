@@ -45,7 +45,7 @@
     let mode="login"; const setMode=m=>{mode=m;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));$("#auth-title").textContent=m==="login"?"Welcome back":"Create your account";$("#auth-subtitle").textContent=m==="login"?"Sign in to continue shopping.":"Create an account to start shopping.";$("#full-name").hidden=m==="login";$("#full-name").required=m==="signup";$("#auth-submit").textContent=m==="login"?"Sign in":"Create account";$("#auth-message").textContent="";};
     document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
     form.addEventListener("submit",async e=>{e.preventDefault();const msg=$("#auth-message");if(!db){msg.textContent=notifyConfig();return;}msg.textContent="Please wait…";const email=$("#email").value.trim(),password=$("#password").value;let result;
-      if(mode==="signup") result=await db.auth.signUp({email,password,options:{data:{full_name:$("#full-name").value.trim()}}});
+      if(mode==="signup") result=await db.auth.signUp({email,password,options:{emailRedirectTo:"https://ty-importation-store.vercel.app/",data:{full_name:$("#full-name").value.trim()}}});
       else result=await db.auth.signInWithPassword({email,password});
       if(result.error){msg.textContent=result.error.message;return;}
       if(mode==="signup"&&!result.data.session){msg.textContent="Account created. Check your email to confirm, then sign in.";return;}
