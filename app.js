@@ -17,7 +17,8 @@
   function productCard(p) {
     const image = p.image_url ? '<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">' : '<div class="product-placeholder">TY</div>';
     const variety = p.varieties ? '<p class="product-variety">'+esc(p.varieties)+'</p>' : '';
-    return '<article class="product-card"><a class="product-image" href="shop.html">'+image+'</a><div class="product-info"><div><h3>'+esc(p.name)+'</h3>'+variety+'</div><strong>'+money(p.price)+'</strong><button class="btn btn-outline add-cart" data-id="'+esc(p.id)+'">Add to cart +</button></div></article>';
+    const detail='product.html?id='+encodeURIComponent(p.id);
+    return '<article class="product-card"><a class="product-image" href="'+detail+'" aria-label="View '+esc(p.name)+'">'+image+'</a><div class="product-info"><div><h3><a href="'+detail+'">'+esc(p.name)+'</a></h3>'+variety+'</div><strong>'+money(p.price)+'</strong><a class="btn btn-quiet" href="'+detail+'">View product</a><button class="btn btn-outline add-cart" data-id="'+esc(p.id)+'">Add to cart +</button></div></article>';
   }
   async function renderProducts(target, limit) {
     const el=$(target); if(!el) return;
@@ -127,6 +128,22 @@
     if(error){el.innerHTML='<div class="notice">Updates are temporarily unavailable. Please refresh later.</div>';console.error(error);return;}
     el.innerHTML=(data||[]).length?data.map(p=>'<article class="update-card"><div class="update-media">'+(p.media_type==="video"?'<video src="'+esc(p.media_url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(p.media_url)+'" target="_blank" rel="noopener"><img src="'+esc(p.media_url)+'" alt="'+esc(p.title)+'" loading="lazy"></a>')+'</div><div class="update-copy"><span class="update-date">'+new Date(p.created_at).toLocaleDateString("en-NG",{day:"numeric",month:"long",year:"numeric"})+'</span><h2>'+esc(p.title)+'</h2><p>'+esc(p.caption).replace(/\n/g,"<br>")+'</p></div></article>').join(""):'<div class="empty-state"><h2>No updates yet</h2><p>New arrivals and announcements from TY IMPORTATION will appear here.</p></div>';
   }
+  async function renderProductDetail(){
+    const el=$("#product-detail");if(!el)return;
+    if(!db){el.innerHTML='<div class="notice">'+notifyConfig()+'</div>';return;}
+    const id=new URLSearchParams(location.search).get("id");
+    if(!id){el.innerHTML='<div class="empty-state"><h2>Product not found</h2><a class="btn btn-dark" href="shop.html">Back to shop</a></div>';return;}
+    const {data:p,error}=await db.from("products").select("*").eq("id",id).eq("is_active",true).maybeSingle();
+    if(error||!p){el.innerHTML='<div class="empty-state"><h2>This product is unavailable</h2><a class="btn btn-dark" href="shop.html">Back to shop</a></div>';return;}
+    document.title= p.name+" | TY IMPORTATION STORE";
+    const photo=p.image_url?'<img class="detail-main-image" src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'">':'<div class="detail-placeholder">TY</div>';
+    const varieties=p.varieties?'<label class="detail-label">Choose variety<select id="detail-variety"><option value="">Choose a variety</option>'+p.varieties.split(",").map(v=>'<option>'+esc(v.trim())+'</option>').join("")+'</select></label>':'';
+    el.innerHTML='<a class="detail-back" href="shop.html">← Back to shop</a><div class="product-detail-layout"><div class="detail-gallery">'+photo+'</div><section class="detail-information"><span class="eyebrow">TY IMPORTATION STORE</span><h1>'+esc(p.name)+'</h1><div class="detail-price">'+money(p.price)+'</div>'+(p.description?'<p class="detail-description">'+esc(p.description).replace(/\\n/g,"<br>")+'</p>':'<p class="detail-description">Quality goods from TY IMPORTATION. Contact us if you need more information about this item.</p>')+varieties+'<label class="detail-label">Quantity<div class="detail-quantity"><button type="button" id="detail-minus" aria-label="Decrease quantity">−</button><span id="detail-qty">1</span><button type="button" id="detail-plus" aria-label="Increase quantity">+</button></div></label><button class="btn btn-outline full" id="detail-add">Add to cart</button><button class="btn btn-dark full" id="detail-order">Order on WhatsApp</button><p class="detail-note">Your goods, our priority.</p></section></div>';
+    let qty=1;const qtyEl=$("#detail-qty");$("#detail-minus").addEventListener("click",()=>{qty=Math.max(1,qty-1);qtyEl.textContent=qty;});$("#detail-plus").addEventListener("click",()=>{qty=Math.min(99,qty+1);qtyEl.textContent=qty;});
+    const selected=()=>$("#detail-variety")?$("#detail-variety").value:"";
+    $("#detail-add").addEventListener("click",()=>{const cart=getCart(),found=cart.find(x=>x.id===p.id&&x.variant===selected());if(found)found.qty+=qty;else cart.push({id:p.id,name:p.name,price:p.price,varieties:p.varieties,image_url:p.image_url,qty,variant:selected()});saveCart(cart);alert(p.name+" added to your cart.");});
+    $("#detail-order").addEventListener("click",()=>{const number=(cfg.WHATSAPP_NUMBER||"").replace(/\\D/g,"");if(number.length<10){alert("Store WhatsApp number is not configured.");return;}const message="Hello TY IMPORTATION, I want to order:\\n"+p.name+"\\nPrice: "+money(p.price)+"\\nVariety: "+(selected()||"Not specified")+"\\nQuantity: "+qty+"\\nTotal: "+money(p.price*qty);window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank","noopener");});
+  }
   async function setupCheckout(){
     const summary=$("#checkout-summary");if(!summary)return;const cart=getCart();
     if(!cart.length){summary.innerHTML='<p>Your cart is empty. <a href="shop.html">Shop goods</a>.</p>';$("#whatsapp-order").disabled=true;return;}
@@ -145,6 +162,6 @@
   document.addEventListener("click",e=>{const add=e.target.closest(".add-cart");if(add)addToCart(add.dataset.id);if(e.target.matches("[data-change]")){const c=getCart(),i=Number(e.target.dataset.index);c[i].qty+=Number(e.target.dataset.change);if(c[i].qty<=0)c.splice(i,1);saveCart(c);renderCart();}if(e.target.matches("[data-remove]")){const c=getCart();c.splice(Number(e.target.dataset.remove),1);saveCart(c);renderCart();}if(e.target.closest("[data-edit],[data-delete],[data-toggle-post],[data-delete-post]"))handleAdminActions(e);});
   document.addEventListener("change",e=>{if(e.target.matches(".cart-variant")){const c=getCart();c[Number(e.target.dataset.index)].variant=e.target.value;saveCart(c);renderCart();}});
   const search=$("#product-search");if(search)search.addEventListener("input",async()=>{const data=await products(),q=search.value.toLowerCase();$("#shop-products").innerHTML=data.filter(p=>(p.name+" "+(p.varieties||"")).toLowerCase().includes(q)).map(productCard).join("")||'<div class="empty-state">No matching goods found.</div>';});
-  document.addEventListener("DOMContentLoaded",()=>{updateCartCounts();const year=$("#year");if(year)year.textContent=new Date().getFullYear();renderProducts("#featured-products",4);renderProducts("#shop-products");renderCart();setupAuth();setupAdmin();setupCheckout();renderUpdates();});
+  document.addEventListener("DOMContentLoaded",()=>{updateCartCounts();const year=$("#year");if(year)year.textContent=new Date().getFullYear();renderProducts("#featured-products",4);renderProducts("#shop-products");renderCart();setupAuth();setupAdmin();setupCheckout();renderUpdates();renderProductDetail();});
   if(document.readyState!=="loading"){updateCartCounts();const year=$("#year");if(year)year.textContent=new Date().getFullYear();}
 })();
