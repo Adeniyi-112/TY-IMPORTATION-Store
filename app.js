@@ -54,14 +54,28 @@
   }
   async function setupAdmin() {
     const gate=$("#admin-gate"),panel=$("#admin-panel");if(!gate)return;
-    if(!db){gate.textContent=notifyConfig();return;}
+    const loginForm=$("#admin-login-form"),loginMsg=$("#admin-login-message");
+    if(!db){if(loginMsg)loginMsg.textContent=notifyConfig();return;}
+    async function unlockAdmin(user){
+      const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
+      if(error||!data){if(loginMsg)loginMsg.textContent=error?error.message:"Access denied. This account is not an approved store administrator.";return false;}
+      gate.hidden=true;panel.hidden=false;loadAdminProducts();
+      $("#product-form").addEventListener("submit",saveProduct);
+      $("#cancel-edit").addEventListener("click",resetProductForm);
+      return true;
+    }
     const {data:{user}}=await db.auth.getUser();
-    if(!user){gate.innerHTML='Please <a href="login.html">sign in</a> with your approved admin account.';return;}
-    const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
-    if(error||!data){gate.textContent="Access denied. This account is not an approved store administrator.";return;}
-    gate.hidden=true;panel.hidden=false;loadAdminProducts();
-    $("#product-form").addEventListener("submit",saveProduct);
-    $("#cancel-edit").addEventListener("click",resetProductForm);
+    if(user){await unlockAdmin(user);}
+    if(loginForm)loginForm.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if(loginMsg)loginMsg.textContent="Signing in…";
+      const email=$("#admin-email").value.trim(),password=$("#admin-password").value;
+      const {data,error}=await db.auth.signInWithPassword({email,password});
+      if(error){if(loginMsg)loginMsg.textContent=error.message;return;}
+      if(!data.user){if(loginMsg)loginMsg.textContent="Sign-in failed. Please try again.";return;}
+      if(loginMsg)loginMsg.textContent="Checking administrator access…";
+      await unlockAdmin(data.user);
+    });
   }
   async function loadAdminProducts(){
     const el=$("#admin-products");const {data,error}=await db.from("products").select("*").order("created_at",{ascending:false});
