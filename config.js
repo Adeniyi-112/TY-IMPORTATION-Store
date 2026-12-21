@@ -2,5 +2,5 @@
 window.STORE_CONFIG = {
   SUPABASE_URL: "https://rkjqbcbmrkobegmdnriv.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_tu8F3fXXqnr61P6_QJ4E3w_op5G_9XD",
-  WHATSAPP_NUMBER: "2348168196229"
+  WHATSAPP_NUMBER: "2348133107163"
 };
